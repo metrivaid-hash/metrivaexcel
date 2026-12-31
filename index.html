@@ -1054,6 +1054,46 @@ body { padding-bottom: 90px; }
           <button class="btn" style="color:var(--danger);border-color:var(--danger-soft);" onclick="resetCurrentMonth()">Reset Data Bulan Ini</button>
         </div>
       </div>
+      <!-- Kartu Catatan Tetap & Pengingat Tanggal -->
+      <div class="card" style="max-width:720px;margin:16px auto 0;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Catatan Tetap & Pengingat Tanggal</div>
+            <div class="card-subtitle">Simpan daftar pemasukan/pengeluaran tetap beserta tanggal jatuh tempo</div>
+          </div>
+        </div>
+
+        <!-- Kotak Pengingat Otomatis -->
+        <div id="dueReminderBox" style="padding:12px 18px 0;"></div>
+
+        <!-- Form Tambah Catatan -->
+        <form class="quick-form" style="grid-template-columns:1.1fr 1.5fr 1fr 0.7fr auto;margin-top:12px;" onsubmit="addRecurringNote(event)">
+          <select id="recType">
+            <option value="expense">Pengeluaran Tetap</option>
+            <option value="income">Pemasukan Tetap</option>
+          </select>
+          <input type="text" id="recName" placeholder="Nama (mis. Bayar Kos)" required />
+          <input type="number" id="recAmount" placeholder="Nominal (Rp)" min="0" required />
+          <input type="number" id="recDay" placeholder="Tgl (1-31)" min="1" max="31" required />
+          <button type="submit" class="btn btn-primary">Tambah</button>
+        </form>
+
+        <!-- Tabel Daftar Catatan -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Catatan</th>
+                <th style="width:140px">Jenis</th>
+                <th class="text-right" style="width:125px">Nominal</th>
+                <th class="text-center" style="width:110px">Tanggal</th>
+                <th style="width:44px"></th>
+              </tr>
+            </thead>
+            <tbody id="tbody-recurring"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -1179,6 +1219,7 @@ body { padding-bottom: 90px; }
       if (tab === 'dashboard') renderDashboard();
       if (tab === 'pemasukan') renderIncomePage();
       if (tab === 'tracker') renderTracker();
+     if (tab === 'pengaturan') renderRecurring();
     }
 
     function selectMonth(key) {
@@ -1675,32 +1716,152 @@ body { padding-bottom: 90px; }
     function esc(str) {
       return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+    const RECURRING_KEY = 'metriva_recurring_notes_v1';
+
+    function loadRecurring() {
+      try {
+        const raw = localStorage.getItem(RECURRING_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      // Contoh data awal
+      return [
+        { id: uid(), type: 'expense', name: 'Bayar Kos', amount: 1500000, day: 1 },
+        { id: uid(), type: 'income', name: 'Gaji / Pemasukan Utama', amount: 0, day: 25 }
+      ];
+    }
+
+    let recurringNotes = loadRecurring();
+
+    function saveRecurring(msg) {
+      localStorage.setItem(RECURRING_KEY, JSON.stringify(recurringNotes));
+      if (msg) showToast(msg);
+    }
+
+    function daysUntilDue(dueDay) {
+      const now = new Date();
+      const today = now.getDate();
+      if (dueDay === today) return 0;
+      if (dueDay > today) return dueDay - today;
+      // Hitung sisa hari menuju bulan berikutnya (contoh: tgl 30 ke tgl 1)
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      return (daysInMonth - today) + dueDay;
+    }
+
+    function renderRecurring() {
+      const tbody = document.getElementById('tbody-recurring');
+      const box = document.getElementById('dueReminderBox');
+      if (!tbody || !box) return;
+
+      // Cari pengeluaran tetap yang jatuh tempo <= 3 hari lagi
+      const alerts = recurringNotes
+        .filter(r => r.type === 'expense')
+        .map(r => ({ ...r, left: daysUntilDue(Number(r.day)) }))
+        .filter(r => r.left <= 3)
+        .sort((a, b) => a.left - b.left);
+
+      box.innerHTML = alerts.length ? alerts.map(a => {
+        const label = a.left === 0
+          ? `HARI INI waktunya bayar <strong>${esc(a.name)}</strong>`
+          : `Pengingat (${a.left} hari lagi): hampir waktunya bayar <strong>${esc(a.name)}</strong> (Tgl ${a.day})`;
+        return `
+          <div style="background:var(--warning-soft);color:#92400e;border:1px solid #fcd34d;padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:8px;">
+            ${label} — <strong>${rp(a.amount)}</strong>
+          </div>
+        `;
+      }).join('') : '';
+
+      // Urutkan daftar berdasarkan tanggal
+      const sorted = [...recurringNotes].sort((a, b) => a.day - b.day);
+      tbody.innerHTML = sorted.length ? sorted.map(r => {
+        const isExp = r.type === 'expense';
+        const left = daysUntilDue(Number(r.day));
+        const badgeClass = isExp ? (left <= 3 ? 'badge-high' : 'badge-medium') : 'badge-utama';
+        return `
+          <tr>
+            <td><strong>${esc(r.name)}</strong></td>
+            <td><span class="badge ${badgeClass}">${isExp ? 'Pengeluaran Tetap' : 'Pemasukan Tetap'}</span></td>
+            <td class="text-right" style="font-variant-numeric:tabular-nums;">${rp(r.amount)}</td>
+            <td class="text-center">Tgl ${r.day}${isExp && left <= 3 ? `<div style="font-size:10px;color:var(--danger);font-weight:700;">${left === 0 ? 'Hari ini' : 'H-' + left}</div>` : ''}</td>
+            <td class="text-center"><button class="btn-danger-ghost" onclick="deleteRecurringNote('${r.id}')" title="Hapus">✕</button></td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:16px;">Belum ada catatan tetap.</td></tr>`;
+    }
+
+    function addRecurringNote(e) {
+      e.preventDefault();
+      recurringNotes.push({
+        id: uid(),
+        type: document.getElementById('recType').value,
+        name: document.getElementById('recName').value.trim(),
+        amount: Number(document.getElementById('recAmount').value) || 0,
+        day: Math.min(31, Math.max(1, Number(document.getElementById('recDay').value) || 1))
+      });
+      document.getElementById('recName').value = '';
+      document.getElementById('recAmount').value = '';
+      document.getElementById('recDay').value = '';
+      saveRecurring('Catatan tetap ditambahkan');
+      renderRecurring();
+    }
+
+    function deleteRecurringNote(id) {
+      recurringNotes = recurringNotes.filter(r => r.id !== id);
+      saveRecurring('Catatan dihapus');
+      renderRecurring();
+    }
 
     // Init
     selectMonth('AUG');
   </script>
-  <nav class="bottom-nav">
-  <button class="bnav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
-    <span style="font-size:18px;">🏠</span>
-    <span>Dashboard</span>
-  </button>
-  <button class="bnav-item" data-tab="pemasukan" onclick="switchTab('pemasukan')">
-    <span style="font-size:18px;">💰</span>
-    <span>Pemasukan</span>
-  </button>
+ <nav class="bottom-nav">
+    <!-- Dashboard -->
+    <button class="bnav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+      </svg>
+      <span>Dashboard</span>
+    </button>
 
-  <button class="bnav-scan" onclick="switchTab('scan')" title="Scan Nota">
-    <span>📷</span>
-  </button>
+    <!-- Pemasukan -->
+    <button class="bnav-item" data-tab="pemasukan" onclick="switchTab('pemasukan')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v10"/>
+        <path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"/>
+      </svg>
+      <span>Pemasukan</span>
+    </button>
 
-  <button class="bnav-item" data-tab="tracker" onclick="switchTab('tracker')">
-    <span style="font-size:18px;">📝</span>
-    <span>Pengeluaran</span>
-  </button>
-  <button class="bnav-item" data-tab="pengaturan" onclick="switchTab('pengaturan')">
-    <span style="font-size:18px;">⚙️</span>
-    <span>Pengaturan</span>
-  </button>
-</nav>
+    <!-- Scan Nota (Tengah) -->
+    <button class="bnav-scan" onclick="switchTab('scan')" title="Scan Nota">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <line x1="7" y1="12" x2="17" y2="12"/>
+      </svg>
+    </button>
+
+    <!-- Pengeluaran -->
+    <button class="bnav-item" data-tab="tracker" onclick="switchTab('tracker')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="8" y1="13" x2="16" y2="13"/>
+        <line x1="8" y1="17" x2="13" y2="17"/>
+      </svg>
+      <span>Pengeluaran</span>
+    </button>
+
+    <!-- Pengaturan -->
+    <button class="bnav-item" data-tab="pengaturan" onclick="switchTab('pengaturan')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      <span>Pengaturan</span>
+    </button>
+  </nav>
 </body>
 </html>
