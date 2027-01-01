@@ -1097,23 +1097,28 @@ body { padding-bottom: 90px; }
           </label>
           <div id="scanPreview" style="margin-bottom:12px;"></div>
           <div id="scanStatus" style="font-size:13px;color:var(--muted);">Belum ada foto nota yang dipilih.</div>
-          <!-- Form Hasil Scan (Otomatis Terisi) -->
-          <form id="scanResultForm" onsubmit="saveScannedExpense(event)" style="display:none; text-align:left; margin-top:16px; padding-top:14px; border-top:1px solid var(--border); flex-direction:column; gap:10px;">
-            <div style="font-size:12px; font-weight:700; color:var(--primary);">Hasil Pembacaan Nota (Silakan Cek/Edit jika perlu)</div>
-            <input type="date" id="scanDate" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
-            <input type="text" id="scanDesc" placeholder="Keterangan / Nama Toko & Item" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
-            <select id="scanLocation" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;">
-              <option value="Tunai">Tunai</option>
-              <option value="Bank BCA">Bank BCA</option>
-              <option value="Bank BRI">Bank BRI</option>
-              <option value="Bank BNI">Bank BNI</option>
-              <option value="Bank Mandiri">Bank Mandiri</option>
-              <option value="SeaBank">SeaBank</option>
-              <option value="Bank Jago">Bank Jago</option>
-              <option value="Bank Lainnya">Bank Lainnya</option>
-            </select>
-            <input type="number" id="scanPrice" placeholder="Total Harga (Rp)" min="0" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
-            <button type="submit" class="btn btn-primary" style="justify-content:center;">Simpan ke Pengeluaran</button>
+          <!-- Form Hasil Scan Per-Item (Nama + Nominal Saja) -->
+          <form id="scanResultForm" onsubmit="saveScannedItems(event)" style="display:none; text-align:left; margin-top:16px; padding-top:14px; border-top:1px solid var(--border); flex-direction:column; gap:10px;">
+            <div style="font-size:12px; font-weight:700; color:var(--primary);">Daftar Item Terdeteksi (Nama & Nominal)</div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+              <input type="date" id="scanDate" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
+              <select id="scanLocation" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;">
+                <option value="Tunai">Tunai</option>
+                <option value="Bank BCA">Bank BCA</option>
+                <option value="Bank BRI">Bank BRI</option>
+                <option value="Bank BNI">Bank BNI</option>
+                <option value="Bank Mandiri">Bank Mandiri</option>
+                <option value="SeaBank">SeaBank</option>
+                <option value="Bank Jago">Bank Jago</option>
+                <option value="Bank Lainnya">Bank Lainnya</option>
+              </select>
+            </div>
+
+            <!-- Daftar item otomatis terisi di sini -->
+            <div id="scanItemsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+            <button type="button" class="btn" onclick="addScanItemRow('', '')" style="justify-content:center; font-size:12px;">+ Tambah Item Manual</button>
+            <button type="submit" class="btn btn-primary" style="justify-content:center;">Simpan Semua ke Pengeluaran</button>
           </form>
         </div>
       </div>
@@ -1664,23 +1669,38 @@ body { padding-bottom: 90px; }
       });
     }
 
+    function addScanItemRow(name = '', price = '') {
+      const list = document.getElementById('scanItemsList');
+      const row = document.createElement('div');
+      row.className = 'scan-item-row';
+      row.style.cssText = 'display:grid; grid-template-columns: 1.5fr 1fr auto; gap:6px; align-items:center;';
+      row.innerHTML = `
+        <input type="text" class="scan-item-name" value="${esc(name)}" placeholder="Nama item" required style="padding:7px 9px; border:1px solid var(--border); border-radius:8px; width:100%; font-size:13px;" />
+        <input type="number" class="scan-item-price" value="${price}" placeholder="Harga (Rp)" min="0" required style="padding:7px 9px; border:1px solid var(--border); border-radius:8px; width:100%; font-size:13px;" />
+        <button type="button" class="btn-danger-ghost" onclick="this.parentElement.remove()" title="Hapus">✕</button>
+      `;
+      list.appendChild(row);
+    }
+
     async function handleScanFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       const preview = document.getElementById('scanPreview');
       const status = document.getElementById('scanStatus');
       const form = document.getElementById('scanResultForm');
+      const list = document.getElementById('scanItemsList');
 
       const url = URL.createObjectURL(file);
       preview.innerHTML = `<img src="${url}" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--border);" />`;
       form.style.display = 'none';
+      list.innerHTML = '';
 
       if (typeof Tesseract === 'undefined') {
         status.innerHTML = 'Library OCR belum termuat. Pastikan terhubung ke internet.';
         return;
       }
 
-      status.innerHTML = 'Mengoptimalkan foto & membaca nota...';
+      status.innerHTML = 'Fokus membaca nama item & nominal...';
 
       try {
         const processedImg = await preprocessReceiptImage(file);
@@ -1693,107 +1713,104 @@ body { padding-bottom: 90px; }
         });
 
         const text = result.data.text || '';
-        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 2);
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 1);
 
-        // 1. Cari Tanggal (format YYYY-MM-DD atau DD-MM-YYYY)
+        // Deteksi tanggal (opsional)
         let detectedDate = new Date().toISOString().slice(0, 10);
         const dateIso = text.match(/20\d{2}[-/]\d{2}[-/]\d{2}/);
         const dateId = text.match(/(\d{2})[-/](\d{2})[-/](20\d{2})/);
-        if (dateIso) {
-          detectedDate = dateIso[0].replace(/\//g, '-');
-        } else if (dateId) {
-          detectedDate = `${dateId[3]}-${dateId[2]}-${dateId[1]}`;
+        if (dateIso) detectedDate = dateIso[0].replace(/\//g, '-');
+        else if (dateId) detectedDate = `${dateId[3]}-${dateId[2]}-${dateId[1]}`;
+
+        // Fokus ambil pasangan NAMA ITEM + NOMINAL
+        const skipWord = /total|sub\s*total|grand|bayar|cash|tunai|kembali|kembalian|qty|ppn|tax|pajak|disc|diskon|kasir|jalan|jl\.|ruko|no\.|telp|terima kasih/i;
+        const priceRegex = /\d{1,3}(?:[.,]\d{3})+/g;
+        const foundItems = [];
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (skipWord.test(line)) continue;
+
+          const matches = line.match(priceRegex);
+          if (!matches) continue;
+
+          // Ambil angka nominal paling akhir di baris tersebut
+          const price = parseInt(matches[matches.length - 1].replace(/[.,]/g, ''), 10);
+          if (!price || price < 500) continue;
+
+          // Cek apakah nama item ada di baris ini (mis. "Combo 1  Rp 24.000")
+          let namePart = line
+            .replace(/rp\.?/gi, '')
+            .replace(priceRegex, '')
+            .replace(/\d+\s*[xX×]\s*/g, '')
+            .replace(/[^a-zA-Z0-9\s&/-]/g, '')
+            .trim();
+
+          // Jika baris ini hanya berisi "1 X Rp 24.000", ambil nama dari baris tepat di atasnya
+          if (namePart.length < 3 && i > 0) {
+            const prevLine = lines[i - 1];
+            if (!skipWord.test(prevLine) && /[a-zA-Z]{3,}/.test(prevLine)) {
+              namePart = prevLine.replace(/[^a-zA-Z0-9\s&/-]/g, '').trim();
+            }
+          }
+
+          if (namePart.length >= 2) {
+            // Hindari duplikat persis berurutan
+            const last = foundItems[foundItems.length - 1];
+            if (!last || last.name !== namePart || last.price !== price) {
+              foundItems.push({ name: namePart, price });
+            }
+          }
         }
-
-        // 2. Cari Total Harga (ambil angka terbesar di baris Total/Bayar/Sub Total)
-        const extractNums = str => {
-          const m = str.match(/\d{1,3}(?:[.,]\d{3})+/g) || [];
-          return m.map(x => parseInt(x.replace(/[.,]/g, ''), 10)).filter(n => !isNaN(n) && n >= 100);
-        };
-        let detectedPrice = 0;
-        const totalLines = lines.filter(l => /total|bayar|jumlah|grand|cash|tunai/i.test(l) && !/qty/i.test(l));
-        const totalNums = totalLines.flatMap(extractNums);
-        if (totalNums.length) {
-          detectedPrice = Math.max(...totalNums);
-        } else {
-          const allNums = extractNums(text);
-          if (allNums.length) detectedPrice = Math.max(...allNums);
-        }
-
-        // 3. Cari Nama Toko (abaikan baris sampah yang isinya simbol/angka saja)
-        const cleanLines = lines.filter(l => /[a-zA-Z]{4,}/.test(l) && !/jalan|jl\.|kasir|ruko|qty|total|bayar|terima kasih/i.test(l));
-        const storeName = (cleanLines[0] || 'Transaksi Nota').replace(/[^a-zA-Z0-9\s&.-]/g, '').trim();
-
-        // 4. Deteksi Kategori sederhana
-        let kategori = '';
-        if (/geprek|ayam|mie|bakso|kopi|cafe|resto|warung|makan|crispy/i.test(text)) kategori = '[Makan] ';
-        else if (/indomaret|alfamart|superindo|toko/i.test(text)) kategori = '[Belanja] ';
-        else if (/pertamina|spbu|pertalite|pertamax|bensin|gojek|grab/i.test(text)) kategori = '[Transport] ';
 
         document.getElementById('scanDate').value = detectedDate;
-        document.getElementById('scanDesc').value = (kategori + storeName).slice(0, 60);
-        document.getElementById('scanPrice').value = detectedPrice || '';
+
+        if (foundItems.length > 0) {
+          foundItems.forEach(item => addScanItemRow(item.name, item.price));
+          status.innerHTML = `Ditemukan <strong>${foundItems.length} item</strong>. Silakan cek nama & nominal di bawah:`;
+        } else {
+          addScanItemRow('', '');
+          status.innerHTML = 'Belum ada pasangan nama & nominal yang jelas. Kamu bisa isi manual di bawah.';
+        }
 
         form.style.display = 'flex';
-        status.innerHTML = 'Selesai dibaca! Silakan cek hasilnya sebelum disimpan.';
       } catch (err) {
-        status.innerHTML = 'Gagal membaca nota. Coba foto lebih dekat dengan background polos.';
-      }
-    }
-        });
-
-        const text = result.data.text || '';
-        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-
-        // 1. Cari Nominal Total (prioritas baris yang mengandung kata TOTAL / BAYAR / JUMLAH)
-        let detectedPrice = 0;
-        const totalLine = lines.find(l => /total|jumlah|bayar|tagihan|grand/i.test(l));
-        const extractNum = str => {
-          const matches = str.match(/[\d.,]{4,}/g);
-          if (!matches) return 0;
-          const nums = matches.map(m => parseInt(m.replace(/[.,]/g, ''), 10)).filter(n => !isNaN(n) && n >= 100);
-          return nums.length ? Math.max(...nums) : 0;
-        };
-        if (totalLine) detectedPrice = extractNum(totalLine);
-        if (!detectedPrice) detectedPrice = extractNum(text);
-
-        // 2. Tebak Keterangan dari baris pertama + deteksi kategori sederhana
-        const firstLine = lines[0] || 'Transaksi Nota';
-        let kategori = '';
-        if (/kopi|cafe|resto|warung|makan|bakso|mie|ayam|indomaret|alfamart|superindo/i.test(text)) kategori = '[Makan/Belanja] ';
-        else if (/pertamina|spbu|pertalite|pertamax|bensin|shell|gojek|grab/i.test(text)) kategori = '[Transport] ';
-        else if (/apotek|kimia farma|obat|rs |klinik/i.test(text)) kategori = '[Kesehatan] ';
-
-        // 3. Isi form otomatis
-        document.getElementById('scanDate').value = new Date().toISOString().slice(0, 10);
-        document.getElementById('scanDesc').value = (kategori + firstLine).slice(0, 60);
-        document.getElementById('scanPrice').value = detectedPrice || '';
-
-        form.style.display = 'flex';
-        status.innerHTML = 'Selesai dibaca! Cek hasilnya di bawah lalu klik <strong>Simpan ke Pengeluaran</strong>.';
-      } catch (err) {
-        status.innerHTML = 'Gagal membaca nota. Coba foto ulang dengan cahaya lebih terang.';
+        status.innerHTML = 'Gagal membaca nota. Coba foto lebih dekat di atas meja polos.';
       }
     }
 
-    function saveScannedExpense(e) {
+    function saveScannedItems(e) {
       e.preventDefault();
       const dateVal = document.getElementById('scanDate').value;
+      const locationVal = document.getElementById('scanLocation').value;
       const targetMonth = getMonthKeyFromDate(dateVal);
 
-      appData[targetMonth].dailyTracker.unshift({
-        id: uid(),
-        date: dateVal,
-        desc: document.getElementById('scanDesc').value.trim(),
-        location: document.getElementById('scanLocation').value,
-        qty: 1,
-        price: Number(document.getElementById('scanPrice').value) || 0
+      const rows = document.querySelectorAll('#scanItemsList .scan-item-row');
+      let savedCount = 0;
+
+      rows.forEach(row => {
+        const name = row.querySelector('.scan-item-name').value.trim();
+        const price = Number(row.querySelector('.scan-item-price').value) || 0;
+        if (name && price > 0) {
+          appData[targetMonth].dailyTracker.unshift({
+            id: uid(),
+            date: dateVal,
+            desc: name,
+            location: locationVal,
+            qty: 1,
+            price: price
+          });
+          savedCount++;
+        }
       });
 
-      saveData(`Hasil scan masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
+      if (savedCount === 0) return alert('Isi minimal 1 item dengan nominal lebih dari 0.');
+
+      saveData(`${savedCount} item masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
       document.getElementById('scanResultForm').style.display = 'none';
+      document.getElementById('scanItemsList').innerHTML = '';
       document.getElementById('scanPreview').innerHTML = '';
-      document.getElementById('scanStatus').innerHTML = 'Tersimpan ke Pengeluaran!';
+      document.getElementById('scanStatus').innerHTML = `${savedCount} item berhasil disimpan ke Pengeluaran!`;
 
       selectMonth(targetMonth);
       switchTab('tracker');
