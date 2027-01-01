@@ -1712,8 +1712,8 @@ body { padding-bottom: 90px; }
         const text = result.data.text || '';
         console.log('TEKS MENTAH OCR:', text);
         const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 1);
-        // Tampilkan teks mentah OCR agar kita tahu persis apa yang dibaca Tesseract
-preview.innerHTML += `<pre style="text-align:left; font-size:11px; background:#f1f5f9; padding:8px; border-radius:8px; margin-top:10px; max-height:140px; overflow:auto; white-space:pre-wrap;">${esc(text)}</pre>`;
+        // Teks mentah disembunyikan, dibuka hanya kalau mau dicek
+preview.innerHTML += `<details style="text-align:left; font-size:11px; margin-top:10px;"><summary style="cursor:pointer;">Lihat teks asli</summary><pre style="white-space:pre-wrap; max-height:140px; overflow:auto;">${esc(text)}</pre></details>`;
 
         // Deteksi tanggal (opsional)
         let detectedDate = new Date().toISOString().slice(0, 10);
