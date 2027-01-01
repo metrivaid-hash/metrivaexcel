@@ -712,30 +712,6 @@ body { padding-bottom: 90px; }
           <span class="badge badge-utama">Lihat →</span>
         </div>
       </div>
-        <div class="card-body">
-          <!-- 2 Kotak Ringkasan (Posisi sama persis seperti di Pengeluaran) -->
-          <div class="tracker-kpi-grid" style="margin-bottom:14px;">
-            <div class="kpi-card" style="box-shadow:none; background:var(--surface-2);">
-              <div class="kpi-label"><span id="histKpiLabel1">Total Pemasukan (Tunai)</span></div>
-              <div class="kpi-value" id="histKpiVal1" style="font-size:18px;">Rp 0</div>
-              <div class="kpi-sub" id="histKpiSub1">Bulan terpilih</div>
-            </div>
-            <div class="kpi-card" style="box-shadow:none; background:var(--surface-2);">
-              <div class="kpi-label"><span id="histKpiLabel2">Total Pemasukan (Bank)</span></div>
-              <div class="kpi-value" id="histKpiVal2" style="font-size:18px;">Rp 0</div>
-              <div class="kpi-sub" id="histKpiSub2">Bulan terpilih</div>
-            </div>
-          </div>
-
-          <!-- Tabel Riwayat -->
-          <div class="table-wrap">
-            <table>
-              <thead id="thead-history"></thead>
-              <tbody id="tbody-history"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
       <!-- AI Insight Card -->
 <div class="ai-insight-card">
   <div class="ai-badge">AI</div>
@@ -1237,11 +1213,12 @@ body { padding-bottom: 90px; }
     }
 
     function selectMonth(key) {
-      currentMonth = key;
-      renderMonthStrip();
-      renderDashboard();
-      renderTracker();
-      renderTabungan();
+   currentMonth = key;
+   renderMonthStrip();
+   renderDashboard();
+   renderTracker();
+   renderTabungan();
+   renderHistory();
       const todayStr = new Date().toISOString().slice(0, 10);
       if (!document.getElementById('dailyDate').value) document.getElementById('dailyDate').value = todayStr;
       if (document.getElementById('savingDate') && !document.getElementById('savingDate').value) {
@@ -1352,8 +1329,9 @@ body { padding-bottom: 90px; }
       }
 
       renderDashboardCharts(t);
-      updateAiInsight(t);
-    }
+   updateAiInsight(t);
+   renderHistory();
+ }
 
     function updateAiInsight(t) {
       const textEl = document.getElementById('aiInsightText');
