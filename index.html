@@ -1638,31 +1638,33 @@ body { padding-bottom: 90px; }
     }
 
     function preprocessReceiptImage(file) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 1000;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1400; // Naikkan resolusi agar huruf kecil tetap tajam
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-          // Ubah ke grayscale kontras tinggi agar huruf struk lebih tajam
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            const val = gray > 155 ? 255 : gray < 100 ? 0 : gray;
-            d[i] = d[i + 1] = d[i + 2] = val;
-          }
-          ctx.putImageData(imgData, 0, 0);
-          resolve(canvas.toDataURL('image/jpeg', 0.85));
-        };
-        img.src = URL.createObjectURL(file);
-      });
-    }
+      // Grayscale + peningkatan kontras lembut (tanpa memotong huruf tipis)
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      const contrast = 1.35; // 1.0 = normal
+      for (let i = 0; i < d.length; i += 4) {
+        let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        gray = (gray - 128) * contrast + 128;
+        gray = Math.max(0, Math.min(255, gray));
+        d[i] = d[i + 1] = d[i + 2] = gray;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
 
     function addScanItemRow(name = '', price = '') {
       const list = document.getElementById('scanItemsList');
@@ -1719,44 +1721,48 @@ body { padding-bottom: 90px; }
 
         // Fokus ambil pasangan NAMA ITEM + NOMINAL
         const skipWord = /total|sub\s*total|grand|bayar|cash|tunai|kembali|kembalian|qty|ppn|tax|pajak|disc|diskon|kasir|jalan|jl\.|ruko|no\.|telp|terima kasih/i;
-        const priceRegex = /\d{1,3}(?:[.,]\d{3})+/g;
-        const foundItems = [];
+        // Tangkap format 24.000, 24,000, maupun 24000 (minimal 3 digit)
+const priceRegex = /(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,7})\b/gi;
+const foundItems = [];
 
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          if (skipWord.test(line)) continue;
+for (let i = 0; i < lines.length; i++) {
+  const line = lines[i];
+  if (skipWord.test(line)) continue;
 
-          const matches = line.match(priceRegex);
-          if (!matches) continue;
+  const matches = [...line.matchAll(priceRegex)];
+  if (!matches.length) continue;
 
-          // Ambil angka nominal paling akhir di baris tersebut
-          const price = parseInt(matches[matches.length - 1].replace(/[.,]/g, ''), 10);
-          if (!price || price < 500) continue;
+  // Ambil angka terakhir di baris (biasanya subtotal item)
+  const rawPrice = matches[matches.length - 1][1];
+  const price = parseInt(rawPrice.replace(/[.,]/g, ''), 10);
+  if (!price || price < 500 || price > 50000000) continue;
 
-          // Cek apakah nama item ada di baris ini (mis. "Combo 1  Rp 24.000")
-          let namePart = line
-            .replace(/rp\.?/gi, '')
-            .replace(priceRegex, '')
-            .replace(/\d+\s*[xX×]\s*/g, '')
-            .replace(/[^a-zA-Z0-9\s&/-]/g, '')
-            .trim();
+  // Bersihkan harga & qty dari teks untuk mendapat nama item
+  let namePart = line
+    .replace(priceRegex, '')
+    .replace(/\b\d+\s*[xX×@]\s*/g, '')
+    .replace(/[^a-zA-Z0-9\s&/-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-          // Jika baris ini hanya berisi "1 X Rp 24.000", ambil nama dari baris tepat di atasnya
-          if (namePart.length < 3 && i > 0) {
-            const prevLine = lines[i - 1];
-            if (!skipWord.test(prevLine) && /[a-zA-Z]{3,}/.test(prevLine)) {
-              namePart = prevLine.replace(/[^a-zA-Z0-9\s&/-]/g, '').trim();
-            }
-          }
+  // Jika baris ini hanya angka/qty (mis. "1 x 24.000"), ambil nama dari baris atasnya
+  if (namePart.length < 2 && i > 0) {
+    const prevLine = lines[i - 1];
+    if (!skipWord.test(prevLine) && /[a-zA-Z]{2,}/.test(prevLine)) {
+      namePart = prevLine
+        .replace(/[^a-zA-Z0-9\s&/-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+  }
 
-          if (namePart.length >= 2) {
-            // Hindari duplikat persis berurutan
-            const last = foundItems[foundItems.length - 1];
-            if (!last || last.name !== namePart || last.price !== price) {
-              foundItems.push({ name: namePart, price });
-            }
-          }
-        }
+  if (namePart.length >= 2) {
+    const last = foundItems[foundItems.length - 1];
+    if (!last || last.name !== namePart || last.price !== price) {
+      foundItems.push({ name: namePart, price });
+    }
+  }
+}
 
         document.getElementById('scanDate').value = detectedDate;
 
