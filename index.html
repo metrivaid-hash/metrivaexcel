@@ -1728,18 +1728,25 @@ preview.innerHTML += `<pre style="text-align:left; font-size:11px; background:#f
 const priceRegex = /(?:[rk]p\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,7})\b/gi;
 const foundItems = [];
 
+foconst foundItems = [];
+let startedItems = false;
+
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i].trim();
+  if (!line) continue;
 
-  // 1. Begitu ketemu Total / Sub Total / Bayar / Cash / Terima Kasih, langsung STOP
-  if (/(t[o0]t[a4][l1i]|sub\s*t[o0]t[a4][l1i]|b[a4]y[a4]r|c[a4]sh|kemb[a4]li|terim[a4])/i.test(line)) {
+  // Abaikan baris tanggal, jam, alamat, dan kasir
+  if (/(20\d{2}|\d{2}:\d{2}|kasir|jl\.|jalan|ruko|no\.|telp)/i.test(line)) continue;
+
+  // Kalau ketemu bagian Total / Sub Total / Bayar / Cash, baru berhenti
+  if (startedItems && /(t[o0]t[a4][l1i]|sub\s*t[o0]t[a4][l1i]|b[a4]y[a4]r|c[a4]sh|kemb[a4]li|terim[a4])/i.test(line)) {
     break;
   }
 
-  // 2. Lewati garis putus-putus atau baris kosong/header
-  if (/^[-=_*.\s]{3,}$/.test(line) || skipWord.test(line)) continue;
+  // Lewati garis putus-putus
+  if (/^[-=_*.\s]{3,}$/.test(line)) continue;
 
-  // 3. Cek apakah baris ini berisi harga (misal: "1 X Rp 24.000   Rp 24.000")
+  // Deteksi harga (mis. 24.000, 6.000, 24000)
   const matches = [...line.matchAll(priceRegex)];
   if (!matches.length) continue;
 
@@ -1747,7 +1754,6 @@ for (let i = 0; i < lines.length; i++) {
   const price = parseInt(rawPrice.replace(/[.,]/g, ''), 10);
   if (!price || price < 500 || price > 50000000) continue;
 
-  // 4. Bersihkan harga & qty dari baris ini
   let namePart = line
     .replace(priceRegex, '')
     .replace(/\b\d+\s*[xX×@]\s*/g, '')
@@ -1756,8 +1762,7 @@ for (let i = 0; i < lines.length; i++) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // 5. Kalau baris ini memang cuma qty + harga (format 2 baris seperti Geprek Johnsu),
-  //    ambil nama barang dari 1 baris tepat di atasnya yang bukan header/garis
+  // Format 2 baris (nama barang di baris atasnya)
   if (namePart.length < 2 && i > 0) {
     for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
       const prev = lines[j].trim();
@@ -1769,8 +1774,8 @@ for (let i = 0; i < lines.length; i++) {
     }
   }
 
-  // 6. Hindari barang yang sama masuk dua kali
   if (namePart.length >= 2) {
+    startedItems = true;
     const dup = foundItems.find(it => it.name.toLowerCase() === namePart.toLowerCase() && it.price === price);
     if (!dup) foundItems.push({ name: namePart, price });
   }
