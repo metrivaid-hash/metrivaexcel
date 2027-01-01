@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>metriva — Financial Planner</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     /* Ruang ekstra di bawah agar konten tidak tertutup menu bawah */
 html, body {
@@ -249,10 +250,10 @@ body { padding-bottom: 90px; }
       color: #fff;
     }
 
-    /* KPI Grid */
+    /* KPI Grid - Selalu Horizontal & Otomatis Menyesuaikan Layar */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -471,11 +472,26 @@ body { padding-bottom: 90px; }
 
     /* Responsive */
     @media (max-width: 1024px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .kpi-card { padding: 12px; }
+      .kpi-value { font-size: 18px; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: 1fr; }
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(145px, 1fr));
+        gap: 10px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .kpi-card { padding: 12px; }
+      .kpi-label { font-size: 11px; gap: 4px; }
+      .kpi-value { font-size: 16px; }
+      .kpi-sub { font-size: 10px; }
       .quick-form, .quick-form.snack-form {
         grid-template-columns: 1fr !important;
       }
@@ -625,19 +641,13 @@ body { padding-bottom: 90px; }
       </div>
 
       <div class="top-controls">
-        <button class="btn" onclick="exportData()" title="Export backup JSON">Export</button>
-        <label class="btn" style="cursor:pointer;" title="Import backup JSON">
-          Import
-          <input type="file" accept=".json" style="display:none" onchange="importData(event)" />
-        </label>
-        <button class="btn" onclick="resetCurrentMonth()" title="Kosongkan bulan ini">Reset Bulan</button>
-        <button class="btn bnav-item" data-tab="pengaturan" onclick="switchTab('pengaturan')" title="Pengaturan" style="flex:none; flex-direction:row; padding:8px 10px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </button>
-      </div>
+   <button class="btn bnav-item" data-tab="pengaturan" onclick="switchTab('pengaturan')" title="Pengaturan" style="flex:none; flex-direction:row; padding:8px 10px;">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+       <circle cx="12" cy="12" r="3"/>
+       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+     </svg>
+   </button>
+ </div>
     </div>
   </header>
 
@@ -724,149 +734,6 @@ body { padding-bottom: 90px; }
               <div class="donut-legend" id="legendExpense"></div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- Tables Row 2: Fixed Cost & Subscription/Debt -->
-      <div class="grid-2">
-        <!-- Fixed Cost -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Pengeluaran Tetap / Fixed Cost</div>
-              <div class="card-subtitle">Sewa kos, makan pokok, transportasi, dll.</div>
-            </div>
-            <button class="btn btn-primary" onclick="addRow('fixed')">+ Tambah</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Keterangan</th>
-                  <th style="width:110px">Prioritas</th>
-                  <th class="text-right" style="width:125px">Rencana (Rp)</th>
-                  <th class="text-right" style="width:125px">Aktual (Rp)</th>
-                  <th style="width:44px"></th>
-                </tr>
-              </thead>
-              <tbody id="tbody-fixed"></tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="2">TOTAL FIXED COST</td>
-                  <td class="text-right" id="total-fixed-plan">Rp 0</td>
-                  <td class="text-right" id="total-fixed-actual">Rp 0</td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-
-        <!-- Subscription & Debt -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Biaya Langganan & Hutang</div>
-              <div class="card-subtitle">Subscription aplikasi, cicilan, tagihan rutin</div>
-            </div>
-            <button class="btn btn-primary" onclick="addRow('subscription')">+ Tambah</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Keterangan</th>
-                  <th style="width:110px">Prioritas</th>
-                  <th class="text-right" style="width:125px">Rencana (Rp)</th>
-                  <th class="text-right" style="width:125px">Aktual (Rp)</th>
-                  <th style="width:44px"></th>
-                </tr>
-              </thead>
-              <tbody id="tbody-subscription"></tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="2">TOTAL LANGGANAN & HUTANG</td>
-                  <td class="text-right" id="total-subscription-plan">Rp 0</td>
-                  <td class="text-right" id="total-subscription-actual">Rp 0</td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Variable Cost (Synced with Tracker) -->
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="card-header">
-          <div>
-            <div class="card-title">Pengeluaran Tidak Tetap / Variable Cost</div>
-            <div class="card-subtitle">
-              Nilai Aktual otomatis terhubung dari tab <strong>Tracker Harian</strong>
-            </div>
-          </div>
-          <button class="btn" onclick="switchTab('tracker')">Buka Tracker Harian →</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Keterangan</th>
-                <th style="width:130px">Prioritas</th>
-                <th class="text-right" style="width:180px">Rencana (Rp)</th>
-                <th class="text-right" style="width:180px">Aktual (Otomatis)</th>
-                <th class="text-right" style="width:160px">Selisih</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <strong>Total Pengeluaran Sehari-hari Bulan Ini</strong>
-                  <div class="auto-sync-note">● Terhubung ke Tracker Pengeluaran Sehari-hari</div>
-                </td>
-                <td>
-                  <select class="cell-select" id="varDailyPriority" onchange="updateVarPlan('daily', 'priority', this.value)">
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                    <option value="Optional">Optional</option>
-                  </select>
-                </td>
-                <td class="text-right">
-                  <input type="number" class="cell-input num" id="varDailyPlan" onchange="updateVarPlan('daily', 'plan', this.value)" />
-                </td>
-                <td class="text-right" id="varDailyActual" style="font-weight:700;">Rp 0</td>
-                <td class="text-right" id="varDailyDiff">Rp 0</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>Total Biaya Jajan & Nongkrong</strong>
-                  <div class="auto-sync-note">● Terhubung ke Tracker Jajan / Nongkrong</div>
-                </td>
-                <td>
-                  <select class="cell-select" id="varSnackPriority" onchange="updateVarPlan('snack', 'priority', this.value)">
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                    <option value="Optional">Optional</option>
-                  </select>
-                </td>
-                <td class="text-right">
-                  <input type="number" class="cell-input num" id="varSnackPlan" onchange="updateVarPlan('snack', 'plan', this.value)" />
-                </td>
-                <td class="text-right" id="varSnackActual" style="font-weight:700;">Rp 0</td>
-                <td class="text-right" id="varSnackDiff">Rp 0</td>
-              </tr>
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colspan="2">TOTAL VARIABLE COST</td>
-                <td class="text-right" id="total-variable-plan">Rp 0</td>
-                <td class="text-right" id="total-variable-actual">Rp 0</td>
-                <td class="text-right" id="total-variable-diff">Rp 0</td>
-              </tr>
-            </tfoot>
-          </table>
         </div>
       </div>
     </section>
@@ -1092,25 +959,25 @@ body { padding-bottom: 90px; }
         </div>
       </div>
     </section>
-
-    <!-- PENGATURAN VIEW -->
+<!-- PENGATURAN VIEW -->
     <section id="view-pengaturan" class="view-section">
-      <div class="card" style="max-width:520px;margin:0 auto;">
-        <div class="card-header">
-          <div>
-            <div class="card-title">Pengaturan Data</div>
-            <div class="card-subtitle">Backup, pulihkan, atau reset data keuangan</div>
-          </div>
-        </div>
-        <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
-          <button class="btn" onclick="exportData()">Export Backup JSON</button>
+    <div class="card" style="max-width:520px;margin:0 auto;">
+     <div class="card-header">
+       <div>
+         <div class="card-title">Pengaturan Data</div>
+         <div class="card-subtitle">Backup, pulihkan, atau reset data keuangan</div>
+       </div>
+     </div>
+     <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+          <button class="btn btn-primary" onclick="exportExcel()">Export Excel (.xlsx)</button>
+          <button class="btn" onclick="exportCSV()">Export CSV (.csv — Spreadsheet)</button>
           <label class="btn" style="cursor:pointer;">
-            Import Backup JSON
-            <input type="file" accept=".json" style="display:none" onchange="importData(event)" />
+            Import Excel / CSV (.xlsx / .csv)
+            <input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importSpreadsheet(event)" />
           </label>
-          <button class="btn" style="color:var(--danger);border-color:var(--danger-soft);" onclick="resetCurrentMonth()">Reset Data Bulan Ini</button>
+          <button class="btn" style="color:var(--danger);border-color:var(--danger-soft);" onclick="resetCurrentMonth()">Reset Bulan</button>
         </div>
-      </div>
+   </div>
       <!-- Kartu Catatan Tetap & Pengingat Tanggal -->
       <div class="card" style="max-width:720px;margin:16px auto 0;">
         <div class="card-header">
@@ -1394,46 +1261,6 @@ body { padding-bottom: 90px; }
         stBadge.textContent = 'Seimbang';
         stBadge.className = 'badge badge-optional';
       }
-
-      // Fixed & Subscription tables
-      ['fixed', 'subscription'].forEach(cat => {
-        const body = document.getElementById('tbody-' + cat);
-        body.innerHTML = mData[cat].length ? mData[cat].map(r => `
-          <tr>
-            <td><input class="cell-input" value="${esc(r.desc)}" onchange="editRow('${cat}','${r.id}','desc',this.value)" placeholder="Keterangan" /></td>
-            <td><select class="cell-select" onchange="editRow('${cat}','${r.id}','priority',this.value)">${priorityOptions(r.priority)}</select></td>
-            <td><input type="number" class="cell-input num" value="${r.plan || 0}" onchange="editRow('${cat}','${r.id}','plan',this.value)" /></td>
-            <td><input type="number" class="cell-input num" value="${r.actual || 0}" onchange="editRow('${cat}','${r.id}','actual',this.value)" /></td>
-            <td class="text-center"><button class="btn-danger-ghost" onclick="deleteRow('${cat}','${r.id}')" title="Hapus">✕</button></td>
-          </tr>
-        `).join('') : `<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:16px;">Belum ada data. Klik <b>+ Tambah</b>.</td></tr>`;
-      });
-
-      
-      document.getElementById('total-fixed-plan').textContent = rp(t.fixedPlan);
-      document.getElementById('total-fixed-actual').textContent = rp(t.fixedActual);
-      document.getElementById('total-subscription-plan').textContent = rp(t.subPlan);
-      document.getElementById('total-subscription-actual').textContent = rp(t.subActual);
-
-      // Variable cost row
-      const dailyPlan = Number(mData.variablePlans.daily.plan) || 0;
-      const snackPlan = Number(mData.variablePlans.snack.plan) || 0;
-      document.getElementById('varDailyPriority').value = mData.variablePlans.daily.priority;
-      document.getElementById('varDailyPlan').value = dailyPlan;
-      document.getElementById('varDailyActual').textContent = rp(t.dailyActual);
-      const dDiff = dailyPlan - t.dailyActual;
-      document.getElementById('varDailyDiff').innerHTML = `<span style="color:${dDiff < 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${rp(dDiff)}</span>`;
-
-      document.getElementById('varSnackPriority').value = mData.variablePlans.snack.priority;
-      document.getElementById('varSnackPlan').value = snackPlan;
-      document.getElementById('varSnackActual').textContent = rp(t.snackActual);
-      const sDiff = snackPlan - t.snackActual;
-      document.getElementById('varSnackDiff').innerHTML = `<span style="color:${sDiff < 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${rp(sDiff)}</span>`;
-
-      document.getElementById('total-variable-plan').textContent = rp(t.varPlan);
-      document.getElementById('total-variable-actual').textContent = rp(t.varActual);
-      const vDiff = t.varPlan - t.varActual;
-      document.getElementById('total-variable-diff').innerHTML = `<span style="color:${vDiff < 0 ? 'var(--danger)' : 'var(--success)'};">${rp(vDiff)}</span>`;
 
       renderDashboardCharts(t);
       updateAiInsight(t);
@@ -1731,36 +1558,105 @@ body { padding-bottom: 90px; }
   renderTabungan(); // <-- tambahkan ini
 }
 
-    function exportData() {
-      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    function buildExportRows() {
+      const rows = [];
+      MONTHS.forEach(m => {
+        const d = appData[m.key];
+        (d.income || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Pemasukan', Tanggal: '', Keterangan: r.source || '',
+          Tipe_Prioritas: r.type || 'Utama', Lokasi_Qty: '', Nominal: Number(r.amount) || 0, Catatan: ''
+        }));
+        (d.savings || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Tabungan', Tanggal: r.date || '', Keterangan: r.desc || '',
+          Tipe_Prioritas: r.priority || '', Lokasi_Qty: r.location || 'Tunai', Nominal: Number(r.actual) || 0, Catatan: ''
+        }));
+        (d.fixed || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Fixed Cost', Tanggal: '', Keterangan: r.desc || '',
+          Tipe_Prioritas: r.priority || '', Lokasi_Qty: '', Nominal: Number(r.actual) || 0, Catatan: String(r.plan || 0)
+        }));
+        (d.subscription || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Langganan', Tanggal: '', Keterangan: r.desc || '',
+          Tipe_Prioritas: r.priority || '', Lokasi_Qty: '', Nominal: Number(r.actual) || 0, Catatan: String(r.plan || 0)
+        }));
+        (d.dailyTracker || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Pengeluaran Harian', Tanggal: r.date || '', Keterangan: r.desc || '',
+          Tipe_Prioritas: '', Lokasi_Qty: String(r.qty || 1), Nominal: Number(r.price) || 0, Catatan: ''
+        }));
+        (d.snackTracker || []).forEach(r => rows.push({
+          Bulan: m.key, Kategori: 'Jajan', Tanggal: r.date || '', Keterangan: r.item || '',
+          Tipe_Prioritas: '', Lokasi_Qty: '', Nominal: Number(r.amount) || 0, Catatan: r.note || ''
+        }));
+      });
+      return rows;
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === 'undefined') return alert('Library Excel belum termuat. Pastikan terhubung ke internet.');
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(buildExportRows());
+      XLSX.utils.book_append_sheet(wb, ws, 'Data Metriva');
+      XLSX.writeFile(wb, `metriva-backup-${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast('File Excel (.xlsx) diunduh');
+    }
+
+    function exportCSV() {
+      if (typeof XLSX === 'undefined') return alert('Library CSV belum termuat. Pastikan terhubung ke internet.');
+      const ws = XLSX.utils.json_to_sheet(buildExportRows());
+      const csv = XLSX.utils.sheet_to_csv(ws);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `metriva-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.download = `metriva-backup-${new Date().toISOString().slice(0,10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Backup JSON diunduh');
+      showToast('File CSV (.csv) diunduh');
     }
 
-    function importData(event) {
+    function importSpreadsheet(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (typeof XLSX === 'undefined') return alert('Library Excel belum termuat. Pastikan terhubung ke internet.');
       const reader = new FileReader();
       reader.onload = e => {
         try {
-          const parsed = JSON.parse(e.target.result);
-          MONTHS.forEach(m => { if (!parsed[m.key]) parsed[m.key] = createEmptyMonth(); });
-          appData = parsed;
-          saveData('Backup berhasil dipulihkan');
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws);
+          const fresh = {};
+          MONTHS.forEach(m => { fresh[m.key] = createEmptyMonth(); });
+
+          rows.forEach(r => {
+            const mKey = String(r.Bulan || '').toUpperCase().trim();
+            if (!fresh[mKey]) return;
+            const kat = String(r.Kategori || '').trim();
+            const nom = Number(r.Nominal) || 0;
+            if (kat === 'Pemasukan') {
+              fresh[mKey].income.push({ id: uid(), source: r.Keterangan || '', type: r.Tipe_Prioritas || 'Utama', amount: nom });
+            } else if (kat === 'Tabungan') {
+              fresh[mKey].savings.push({ id: uid(), date: r.Tanggal || '', desc: r.Keterangan || '', priority: r.Tipe_Prioritas || 'High', location: r.Lokasi_Qty || 'Tunai', plan: 0, actual: nom });
+            } else if (kat === 'Fixed Cost') {
+              fresh[mKey].fixed.push({ id: uid(), desc: r.Keterangan || '', priority: r.Tipe_Prioritas || 'Medium', plan: Number(r.Catatan) || 0, actual: nom });
+            } else if (kat === 'Langganan') {
+              fresh[mKey].subscription.push({ id: uid(), desc: r.Keterangan || '', priority: r.Tipe_Prioritas || 'Medium', plan: Number(r.Catatan) || 0, actual: nom });
+            } else if (kat === 'Pengeluaran Harian') {
+              fresh[mKey].dailyTracker.push({ id: uid(), date: r.Tanggal || '', desc: r.Keterangan || '', qty: Number(r.Lokasi_Qty) || 1, price: nom });
+            } else if (kat === 'Jajan') {
+              fresh[mKey].snackTracker.push({ id: uid(), date: r.Tanggal || '', item: r.Keterangan || '', amount: nom, note: r.Catatan || '' });
+            }
+          });
+
+          appData = fresh;
+          saveData('Data Excel / CSV berhasil diimpor');
           renderDashboard();
-renderTracker();
-renderTabungan(); // <-- tambahkan ini
-renderYearly();
+          renderIncomePage();
+          renderTracker();
+          renderTabungan();
         } catch (err) {
-          alert('File JSON tidak valid.');
+          alert('File Excel/CSV tidak valid.');
         }
       };
-      reader.readAsText(file);
+      reader.readAsArrayBuffer(file);
       event.target.value = '';
     }
 
