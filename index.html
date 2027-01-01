@@ -2,11 +2,15 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>metriva — Financial Planner</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     /* Ruang ekstra di bawah agar konten tidak tertutup menu bawah */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
 body { padding-bottom: 90px; }
 
 /* Kotak menu bawah yang menempel di layar */
@@ -472,7 +476,17 @@ body { padding-bottom: 90px; }
     }
     @media (max-width: 640px) {
       .kpi-grid { grid-template-columns: 1fr; }
-      .quick-form, .quick-form.snack-form { grid-template-columns: 1fr; }
+      .quick-form, .quick-form.snack-form {
+        grid-template-columns: 1fr !important;
+      }
+      .quick-form input,
+      .quick-form select,
+      .cell-input,
+      .cell-select {
+        width: 100%;
+        min-width: 0;
+        font-size: 16px; /* Mencegah browser HP auto-zoom saat mengetik */
+      }
       .topbar-inner { padding: 12px 14px; }
       .container { padding: 14px; }
     }
