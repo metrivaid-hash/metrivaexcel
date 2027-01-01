@@ -638,6 +638,135 @@ body { padding-bottom: 90px; }
   gap: 16px;
   margin-bottom: 18px;
 }
+    /* Tampilan Tabel Tanpa Geser di Layar HP (Pemasukan, Pengeluaran, Tabungan) */
+@media (max-width: 640px) {
+  #view-pemasukan .table-wrap,
+  #view-tracker .table-wrap,
+  #view-tabungan .table-wrap {
+    overflow-x: visible;
+  }
+
+  #view-pemasukan table,
+  #view-tracker table,
+  #view-tabungan table,
+  #view-pemasukan thead,
+  #view-tracker thead,
+  #view-tabungan thead,
+  #view-pemasukan tbody,
+  #view-tracker tbody,
+  #view-tabungan tbody,
+  #view-pemasukan tfoot,
+  #view-tracker tfoot,
+  #view-tabungan tfoot,
+  #view-pemasukan tr,
+  #view-tracker tr,
+  #view-tabungan tr,
+  #view-pemasukan td,
+  #view-tracker td,
+  #view-tabungan td {
+    display: block;
+    width: 100%;
+  }
+
+  /* Sembunyikan judul kolom atas karena data sudah rapi per baris */
+  #view-pemasukan thead,
+  #view-tracker thead,
+  #view-tabungan thead {
+    display: none;
+  }
+
+  /* Setiap transaksi tampil sebagai kotak kartu yang utuh */
+  #view-pemasukan tbody tr,
+  #view-tracker tbody tr,
+  #view-tabungan tbody tr {
+    position: relative;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  #view-pemasukan tbody td,
+  #view-tracker tbody td,
+  #view-tabungan tbody td {
+    border: none;
+    padding: 2px 0;
+    text-align: left !important;
+  }
+
+  /* Tanggal di atas (kecil & abu-abu) */
+  #view-pemasukan tbody td:first-child,
+  #view-tracker tbody td:first-child,
+  #view-tabungan tbody td:first-child {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Keterangan menonjol di baris kedua */
+  #view-pemasukan tbody td:nth-child(2),
+  #view-tracker tbody td:nth-child(2),
+  #view-tabungan tbody td:nth-child(2) {
+    font-size: 14px;
+    padding-right: 36px; /* Ruang untuk tombol hapus di kanan */
+  }
+
+  /* Badge Tipe / Lokasi berjejer rapi */
+  #view-pemasukan tbody td:nth-child(3),
+  #view-pemasukan tbody td:nth-child(4),
+  #view-tracker tbody td:nth-child(3),
+  #view-tabungan tbody td:nth-child(3) {
+    display: inline-block;
+    width: auto;
+    margin-right: 6px;
+    margin-top: 4px;
+  }
+
+  /* Nominal jelas dan tebal */
+  #view-pemasukan tbody td:nth-child(5),
+  #view-tracker tbody td:nth-child(5),
+  #view-tabungan tbody td:nth-child(4) {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text);
+    margin-top: 6px;
+  }
+
+  /* Harga satuan disembunyikan di Pengeluaran karena sudah sama dengan Total */
+  #view-tracker tbody td:nth-child(4) {
+    display: none;
+  }
+
+  /* Tombol Hapus (✕) di pojok kanan atas setiap transaksi */
+  #view-pemasukan tbody td:last-child,
+  #view-tracker tbody td:last-child,
+  #view-tabungan tbody td:last-child {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: auto;
+    padding: 0;
+  }
+
+  /* Baris Total di bawah tetap sejajar rapi kiri-kanan */
+  #view-pemasukan tfoot tr,
+  #view-tracker tfoot tr,
+  #view-tabungan tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+  }
+
+  #view-pemasukan tfoot td,
+  #view-tracker tfoot td,
+  #view-tabungan tfoot td {
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+}
   </style>
 </head>
 <body>
@@ -709,7 +838,7 @@ body { padding-bottom: 90px; }
             <div class="card-title">Riwayat Semua Transaksi</div>
             <div class="card-subtitle">Klik untuk melihat riwayat Pemasukan, Pengeluaran, & Tabungan (Tunai / Bank)</div>
           </div>
-          <span class="badge badge-utama">Lihat →</span>
+          <span class="badge badge-utama">Lihat</span>
         </div>
       </div>
       <!-- AI Insight Card -->
