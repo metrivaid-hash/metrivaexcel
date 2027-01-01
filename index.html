@@ -6,6 +6,7 @@
   <title>metriva — Financial Planner</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     /* Ruang ekstra di bawah agar konten tidak tertutup menu bawah */
 html, body {
@@ -1096,6 +1097,24 @@ body { padding-bottom: 90px; }
           </label>
           <div id="scanPreview" style="margin-bottom:12px;"></div>
           <div id="scanStatus" style="font-size:13px;color:var(--muted);">Belum ada foto nota yang dipilih.</div>
+          <!-- Form Hasil Scan (Otomatis Terisi) -->
+          <form id="scanResultForm" onsubmit="saveScannedExpense(event)" style="display:none; text-align:left; margin-top:16px; padding-top:14px; border-top:1px solid var(--border); flex-direction:column; gap:10px;">
+            <div style="font-size:12px; font-weight:700; color:var(--primary);">Hasil Pembacaan Nota (Silakan Cek/Edit jika perlu)</div>
+            <input type="date" id="scanDate" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
+            <input type="text" id="scanDesc" placeholder="Keterangan / Nama Toko & Item" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
+            <select id="scanLocation" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;">
+              <option value="Tunai">Tunai</option>
+              <option value="Bank BCA">Bank BCA</option>
+              <option value="Bank BRI">Bank BRI</option>
+              <option value="Bank BNI">Bank BNI</option>
+              <option value="Bank Mandiri">Bank Mandiri</option>
+              <option value="SeaBank">SeaBank</option>
+              <option value="Bank Jago">Bank Jago</option>
+              <option value="Bank Lainnya">Bank Lainnya</option>
+            </select>
+            <input type="number" id="scanPrice" placeholder="Total Harga (Rp)" min="0" required style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; width:100%;" />
+            <button type="submit" class="btn btn-primary" style="justify-content:center;">Simpan ke Pengeluaran</button>
+          </form>
         </div>
       </div>
     </section>
@@ -1618,14 +1637,88 @@ body { padding-bottom: 90px; }
       selectMonth(targetMonth);
     }
 
-    function handleScanFile(event) {
+    async function handleScanFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       const preview = document.getElementById('scanPreview');
       const status = document.getElementById('scanStatus');
+      const form = document.getElementById('scanResultForm');
+
       const url = URL.createObjectURL(file);
       preview.innerHTML = `<img src="${url}" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--border);" />`;
-      status.innerHTML = `Foto <strong>${esc(file.name)}</strong> siap diproses. Masukkan nominal di tab <strong>Pengeluaran</strong> (untuk OCR otomatis tanpa server bisa ditambahkan library Tesseract.js).`;
+      form.style.display = 'none';
+
+      if (typeof Tesseract === 'undefined') {
+        status.innerHTML = 'Library OCR belum termuat. Pastikan terhubung ke internet.';
+        return;
+      }
+
+      status.innerHTML = 'Sedang membaca teks pada nota... (sekitar 3–10 detik)';
+
+      try {
+        const result = await Tesseract.recognize(file, 'ind+eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              status.innerHTML = `Membaca nota... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const text = result.data.text || '';
+        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+        // 1. Cari Nominal Total (prioritas baris yang mengandung kata TOTAL / BAYAR / JUMLAH)
+        let detectedPrice = 0;
+        const totalLine = lines.find(l => /total|jumlah|bayar|tagihan|grand/i.test(l));
+        const extractNum = str => {
+          const matches = str.match(/[\d.,]{4,}/g);
+          if (!matches) return 0;
+          const nums = matches.map(m => parseInt(m.replace(/[.,]/g, ''), 10)).filter(n => !isNaN(n) && n >= 100);
+          return nums.length ? Math.max(...nums) : 0;
+        };
+        if (totalLine) detectedPrice = extractNum(totalLine);
+        if (!detectedPrice) detectedPrice = extractNum(text);
+
+        // 2. Tebak Keterangan dari baris pertama + deteksi kategori sederhana
+        const firstLine = lines[0] || 'Transaksi Nota';
+        let kategori = '';
+        if (/kopi|cafe|resto|warung|makan|bakso|mie|ayam|indomaret|alfamart|superindo/i.test(text)) kategori = '[Makan/Belanja] ';
+        else if (/pertamina|spbu|pertalite|pertamax|bensin|shell|gojek|grab/i.test(text)) kategori = '[Transport] ';
+        else if (/apotek|kimia farma|obat|rs |klinik/i.test(text)) kategori = '[Kesehatan] ';
+
+        // 3. Isi form otomatis
+        document.getElementById('scanDate').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('scanDesc').value = (kategori + firstLine).slice(0, 60);
+        document.getElementById('scanPrice').value = detectedPrice || '';
+
+        form.style.display = 'flex';
+        status.innerHTML = 'Selesai dibaca! Cek hasilnya di bawah lalu klik <strong>Simpan ke Pengeluaran</strong>.';
+      } catch (err) {
+        status.innerHTML = 'Gagal membaca nota. Coba foto ulang dengan cahaya lebih terang.';
+      }
+    }
+
+    function saveScannedExpense(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById('scanDate').value;
+      const targetMonth = getMonthKeyFromDate(dateVal);
+
+      appData[targetMonth].dailyTracker.unshift({
+        id: uid(),
+        date: dateVal,
+        desc: document.getElementById('scanDesc').value.trim(),
+        location: document.getElementById('scanLocation').value,
+        qty: 1,
+        price: Number(document.getElementById('scanPrice').value) || 0
+      });
+
+      saveData(`Hasil scan masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
+      document.getElementById('scanResultForm').style.display = 'none';
+      document.getElementById('scanPreview').innerHTML = '';
+      document.getElementById('scanStatus').innerHTML = 'Tersimpan ke Pengeluaran!';
+
+      selectMonth(targetMonth);
+      switchTab('tracker');
     }
 
     function renderDashboardCharts(t) {
