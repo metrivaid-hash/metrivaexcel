@@ -1531,7 +1531,6 @@ body { padding-bottom: 90px; }
 
       renderDashboardCharts(t);
    updateAiInsight(t);
-   renderHistory();
  }
 
     function updateAiInsight(t) {
@@ -1651,6 +1650,7 @@ body { padding-bottom: 90px; }
           }]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
           cutout: '66%',
@@ -1686,9 +1686,10 @@ body { padding-bottom: 90px; }
           }]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '66%',
+          cutout: '66%',,
           plugins: {
             legend: { display: false },
             tooltip: { enabled: expTotal > 0, callbacks: { label: ctx => `${ctx.label}: ${rp(ctx.raw)}` } }
