@@ -786,7 +786,24 @@ body { padding-bottom: 90px; }
           <form class="quick-form" onsubmit="submitDaily(event)">
             <input type="date" id="dailyDate" required />
             <input type="text" id="dailyDesc" placeholder="Keterangan (mis. Beli Gas)" required />
-            <input type="number" id="dailyQty" placeholder="Qty" min="1" value="1" required />
+            <select id="dailyLocation" required>
+           <option value="Tunai">Tunai</option>
+           <optgroup label="Bank">
+             <option value="Bank BCA">Bank BCA</option>
+             <option value="Bank BRI">Bank BRI</option>
+             <option value="Bank BNI">Bank BNI</option>
+             <option value="Bank Mandiri">Bank Mandiri</option>
+             <option value="Bank BSI">Bank BSI</option>
+             <option value="Bank CIMB Niaga">Bank CIMB Niaga</option>
+             <option value="Bank Permata">Bank Permata</option>
+             <option value="SeaBank">SeaBank</option>
+             <option value="Bank Jago">Bank Jago</option>
+             <option value="Jenius / BTPN">Jenius / BTPN</option>
+             <option value="Bank Neo Commerce">Bank Neo Commerce</option>
+             <option value="Blu by BCA">Blu by BCA</option>
+             <option value="Bank Lainnya">Bank Lainnya</option>
+           </optgroup>
+         </select>
             <input type="number" id="dailyPrice" placeholder="Harga (Rp)" min="0" required />
             <button type="submit" class="btn btn-primary">Tambah</button>
           </form>
@@ -796,7 +813,7 @@ body { padding-bottom: 90px; }
                 <tr>
                   <th style="width:110px">Tanggal</th>
                   <th>Keterangan</th>
-                  <th class="text-center" style="width:60px">Qty</th>
+                  <th style="width:130px">Metode / Bank</th>
                   <th class="text-right" style="width:110px">Harga</th>
                   <th class="text-right" style="width:115px">Total</th>
                   <th style="width:44px"></th>
@@ -1485,28 +1502,30 @@ body { padding-bottom: 90px; }
     }
 
     function renderTracker() {
-      const mData = appData[currentMonth];
-      const t = calcMonthTotals(mData);
+   const mData = appData[currentMonth];
+   const t = calcMonthTotals(mData);
 
-      document.getElementById('trkDailyTotal').textContent = rp(t.dailyActual);
-      document.getElementById('trkDailyCount').textContent = mData.dailyTracker.length;
+   document.getElementById('trkDailyTotal').textContent = rp(t.dailyActual);
+   document.getElementById('trkDailyCount').textContent = mData.dailyTracker.length;
 
-      const dBody = document.getElementById('tbody-daily');
-      dBody.innerHTML = mData.dailyTracker.length ? mData.dailyTracker.map(r => {
-        const sub = (Number(r.qty) || 0) * (Number(r.price) || 0);
-        return `
-          <tr>
-            <td>${r.date || '-'}</td>
-            <td><strong>${esc(r.desc)}</strong></td>
-            <td class="text-center">${r.qty}</td>
-            <td class="text-right">${rp(r.price)}</td>
-            <td class="text-right" style="font-weight:700;">${rp(sub)}</td>
-            <td class="text-center"><button class="btn-danger-ghost" onclick="deleteTracker('dailyTracker','${r.id}')">✕</button></td>
-          </tr>
-        `;
-      }).join('') : `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:18px;">Belum ada pengeluaran sehari-hari bulan ini.</td></tr>`;
-      document.getElementById('foot-daily-total').textContent = rp(t.dailyActual);
-    }
+   const dBody = document.getElementById('tbody-daily');
+   dBody.innerHTML = mData.dailyTracker.length ? mData.dailyTracker.map(r => {
+     const sub = (Number(r.qty) || 1) * (Number(r.price) || 0);
+     const loc = r.location || 'Tunai';
+     const badgeClass = loc === 'Tunai' ? 'badge-low' : 'badge-sampingan';
+     return `
+       <tr>
+         <td>${r.date || '-'}</td>
+         <td><strong>${esc(r.desc)}</strong></td>
+         <td><span class="badge ${badgeClass}">${esc(loc)}</span></td>
+         <td class="text-right">${rp(r.price)}</td>
+         <td class="text-right" style="font-weight:700;">${rp(sub)}</td>
+         <td class="text-center"><button class="btn-danger-ghost" onclick="deleteTracker('dailyTracker','${r.id}')">✕</button></td>
+       </tr>
+     `;
+   }).join('') : `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:18px;">Belum ada pengeluaran sehari-hari bulan ini.</td></tr>`;
+   document.getElementById('foot-daily-total').textContent = rp(t.dailyActual);
+ }
 
     function renderYearly() {
       const rows = MONTHS.map(m => ({ m, t: calcMonthTotals(appData[m.key]) }));
@@ -1575,21 +1594,21 @@ body { padding-bottom: 90px; }
     }
 
     function submitDaily(e) {
-      e.preventDefault();
-      appData[currentMonth].dailyTracker.unshift({
-        id: uid(),
-        date: document.getElementById('dailyDate').value,
-        desc: document.getElementById('dailyDesc').value.trim(),
-        qty: Number(document.getElementById('dailyQty').value) || 1,
-        price: Number(document.getElementById('dailyPrice').value) || 0
-      });
-      document.getElementById('dailyDesc').value = '';
-      document.getElementById('dailyQty').value = 1;
-      document.getElementById('dailyPrice').value = '';
-      saveData('Pengeluaran harian ditambahkan');
-      renderTracker();
-      renderDashboard();
-    }
+   e.preventDefault();
+   appData[currentMonth].dailyTracker.unshift({
+     id: uid(),
+     date: document.getElementById('dailyDate').value,
+     desc: document.getElementById('dailyDesc').value.trim(),
+     location: document.getElementById('dailyLocation').value,
+     qty: 1,
+     price: Number(document.getElementById('dailyPrice').value) || 0
+   });
+   document.getElementById('dailyDesc').value = '';
+   document.getElementById('dailyPrice').value = '';
+   saveData('Pengeluaran harian ditambahkan');
+   renderTracker();
+   renderDashboard();
+ }
 
     function submitSnack(e) {
       e.preventDefault();
