@@ -1722,62 +1722,107 @@ preview.innerHTML += `<pre style="text-align:left; font-size:11px; background:#f
         if (dateIso) detectedDate = dateIso[0].replace(/\//g, '-');
         else if (dateId) detectedDate = `${dateId[3]}-${dateId[2]}-${dateId[1]}`;
 
-        // Fokus ambil pasangan NAMA ITEM + NOMINAL
-        const skipWord = /t[o0]t[a4][l1i]|sub\s*t[o0]t[a4][l1i]|gr[a4]nd|juml[a4]h|jml|t[a4]gih[a4]n|b[a4]y[a4]r|c[a4]sh|tun[a4]i|kemb[a4]li|kembalian|sisa|change|qty|ppn|tax|p[a4]j[a4]k|d[i1]sc|d[i1]sk[o0]n|v[o0]ucher|k[a4]sir|j[a4]l[a4]n|jl\.|ruko|n[o0]\.|telp|terim[a4]\s*k[a4]sih|thank/i;
-        // Tangkap format 24.000, 24,000, maupun 24000 (minimal 3 digit)
-const priceRegex = /(?:[rk]p\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,7})\b/gi;
+        
+// Fokus membaca nama barang dan harga per item
 const foundItems = [];
 let startedItems = false;
 
+// Kata-kata yang menandakan baris bukan nama barang
+const skipLine = /total|sub\s*total|grand|jumlah|bayar|cash|tunai|kembalian|change|qty|ppn|tax|pajak|diskon|discount|voucher|kasir|jalan|jl\.|ruko|telp|terima kasih|thank/i;
+
+// Format baris detail barang:
+// 1 X Rp 24.000
+// 1 X Rp 6.000
+const detailRegex = /\b\d+\s*[x×]\s*(?:rp\.?\s*)?[\d.,]+/i;
+
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i].trim();
+
   if (!line) continue;
 
-  // Abaikan baris tanggal, jam, alamat, dan kasir
-  if (/(20\d{2}|\d{2}:\d{2}|kasir|jl\.|jalan|ruko|no\.|telp)/i.test(line)) continue;
-
-  // Kalau ketemu bagian Total / Sub Total / Bayar / Cash, baru berhenti
-  if (startedItems && /(t[o0]t[a4][l1i]|sub\s*t[o0]t[a4][l1i]|b[a4]y[a4]r|c[a4]sh|kemb[a4]li|terim[a4])/i.test(line)) {
+  // Berhenti ketika masuk bagian total pembayaran
+  if (
+    startedItems &&
+    /total\s*qty|sub\s*total|grand\s*total|^total\b|bayar|cash|tunai|kembalian/i.test(line)
+  ) {
     break;
   }
 
-  // Lewati garis putus-putus
-  if (/^[-=_*.\s]{3,}$/.test(line)) continue;
+  // Abaikan tanggal, jam, dan garis pemisah
+  if (
+    /20\d{2}|^\d{2}:\d{2}/.test(line) ||
+    /^[-=_*.\s]{3,}$/.test(line)
+  ) {
+    continue;
+  }
 
-  // Deteksi harga (mis. 24.000, 6.000, 24000)
-  const matches = [...line.matchAll(priceRegex)];
-  if (!matches.length) continue;
+  // Cari baris yang memiliki pola jumlah x harga
+  const detailMatch = line.match(detailRegex);
 
-  const rawPrice = matches[matches.length - 1][1];
+  if (!detailMatch) continue;
+
+  startedItems = true;
+
+  // Ambil harga dari bagian detail barang saja
+  const detailText = line.substring(detailMatch.index);
+
+  const priceMatches = [
+    ...detailText.matchAll(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,8})/gi)
+  ];
+
+  if (!priceMatches.length) continue;
+
+  // Ambil nominal terakhir pada baris detail
+  const rawPrice = priceMatches[priceMatches.length - 1][1];
   const price = parseInt(rawPrice.replace(/[.,]/g, ''), 10);
+
   if (!price || price < 500 || price > 50000000) continue;
 
-  let namePart = line
-    .replace(priceRegex, '')
-    .replace(/\b\d+\s*[xX×@]\s*/g, '')
-    .replace(/\b[rk]p\.?\b/gi, '')
-    .replace(/[^a-zA-Z0-9\s&/-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Jika nama barang berada pada baris yang sama
+  let namePart = line.substring(0, detailMatch.index).trim();
 
-  // Format 2 baris (nama barang di baris atasnya)
-  if (namePart.length < 2 && i > 0) {
+  // Jika tidak ada nama, cari pada baris sebelumnya
+  if (namePart.length < 2) {
     for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
-      const prev = lines[j].trim();
-      if (/^[-=_*.\s]{3,}$/.test(prev) || skipWord.test(prev)) continue;
-      if (/[a-zA-Z]{2,}/.test(prev)) {
-        namePart = prev.replace(/[^a-zA-Z0-9\s&/-]/g, ' ').replace(/\s+/g, ' ').trim();
+      const previousLine = lines[j].trim();
+
+      if (!previousLine) continue;
+      if (skipLine.test(previousLine)) continue;
+
+      if (
+        /20\d{2}|\d{2}:\d{2}|^[-=_*.\s]{3,}$/.test(previousLine)
+      ) {
+        continue;
+      }
+
+      if (/[a-zA-Z]{2,}/.test(previousLine)) {
+        namePart = previousLine;
         break;
       }
     }
   }
 
-  if (namePart.length >= 2) {
-    startedItems = true;
-    const dup = foundItems.find(it => it.name.toLowerCase() === namePart.toLowerCase() && it.price === price);
-    if (!dup) foundItems.push({ name: namePart, price });
+  // Bersihkan nama barang
+  namePart = namePart
+    .replace(/[^a-zA-Z0-9\s&/-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (namePart.length < 2 || skipLine.test(namePart)) continue;
+
+  // Hindari item ganda
+  const duplicate = foundItems.some(item =>
+    item.name.toLowerCase() === namePart.toLowerCase()
+  );
+
+  if (!duplicate) {
+    foundItems.push({
+      name: namePart,
+      price: price
+    });
   }
 }
+
 
         document.getElementById('scanDate').value = detectedDate;
 
