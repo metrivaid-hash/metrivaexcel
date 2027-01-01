@@ -702,6 +702,43 @@ body { padding-bottom: 90px; }
           <div class="kpi-sub">Pendapatan − Pengeluaran − Tabungan</div>
         </div>
       </div>
+      <!-- Riwayat Semua Transaksi (Di Atas AI Insight) -->
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header" style="flex-wrap:wrap; gap:8px;">
+          <div>
+            <div class="card-title">Riwayat Semua Transaksi</div>
+            <div class="card-subtitle">Ringkasan pemasukan, pengeluaran, dan tabungan bulan ini</div>
+          </div>
+          <div class="nav-tabs" style="padding:3px;">
+            <button type="button" class="nav-tab active" data-htab="pemasukan" onclick="switchHistoryTab('pemasukan')">Pemasukan</button>
+            <button type="button" class="nav-tab" data-htab="pengeluaran" onclick="switchHistoryTab('pengeluaran')">Pengeluaran</button>
+            <button type="button" class="nav-tab" data-htab="tabungan" onclick="switchHistoryTab('tabungan')">Tabungan</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <!-- 2 Kotak Ringkasan (Posisi sama persis seperti di Pengeluaran) -->
+          <div class="tracker-kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi-card" style="box-shadow:none; background:var(--surface-2);">
+              <div class="kpi-label"><span id="histKpiLabel1">Total Pemasukan (Tunai)</span></div>
+              <div class="kpi-value" id="histKpiVal1" style="font-size:18px;">Rp 0</div>
+              <div class="kpi-sub" id="histKpiSub1">Bulan terpilih</div>
+            </div>
+            <div class="kpi-card" style="box-shadow:none; background:var(--surface-2);">
+              <div class="kpi-label"><span id="histKpiLabel2">Total Pemasukan (Bank)</span></div>
+              <div class="kpi-value" id="histKpiVal2" style="font-size:18px;">Rp 0</div>
+              <div class="kpi-sub" id="histKpiSub2">Bulan terpilih</div>
+            </div>
+          </div>
+
+          <!-- Tabel Riwayat -->
+          <div class="table-wrap">
+            <table>
+              <thead id="thead-history"></thead>
+              <tbody id="tbody-history"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
       <!-- AI Insight Card -->
 <div class="ai-insight-card">
   <div class="ai-badge">AI</div>
