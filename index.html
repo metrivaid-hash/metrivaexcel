@@ -876,33 +876,77 @@ body { padding-bottom: 90px; }
     </section>
     <!-- PEMASUKAN VIEW -->
     <section id="view-pemasukan" class="view-section">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">Catat Pemasukan / Income</div>
-            <div class="card-subtitle">Semua sumber pendapatan bulan ini (otomatis terhubung ke Dashboard)</div>
-          </div>
-          <button class="btn btn-primary" onclick="addRow('income')">+ Tambah</button>
+      <div class="tracker-kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Total Pemasukan</span></div>
+          <div class="kpi-value positive" id="trkIncomeTotal">Rp 0</div>
+          <div class="kpi-sub">Bulan terpilih</div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Sumber</th>
-                <th style="width:120px">Tipe</th>
-                <th class="text-right" style="width:150px">Jumlah (Rp)</th>
-                <th style="width:44px"></th>
-              </tr>
-            </thead>
-            <tbody id="tbody-income"></tbody>
-            <tfoot>
-              <tr>
-                <td colspan="2">TOTAL PENDAPATAN</td>
-                <td class="text-right" id="total-income">Rp 0</td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Jumlah Transaksi Pemasukan</span></div>
+          <div class="kpi-value" id="trkIncomeCount">0</div>
+          <div class="kpi-sub">Total pencatatan bulan ini</div>
+        </div>
+      </div>
+
+      <div class="tracker-single-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Tracker Pemasukan</div>
+              <div class="card-subtitle">Otomatis masuk ke Pendapatan Bulanan & Riwayat Transaksi</div>
+            </div>
+          </div>
+          <form class="quick-form" style="grid-template-columns: 1fr 1.3fr 0.9fr 1fr 1fr auto;" onsubmit="submitIncome(event)">
+            <input type="date" id="incomeDate" required />
+            <input type="text" id="incomeDesc" placeholder="Keterangan (mis. Gaji)" required />
+            <select id="incomeType" required>
+              <option value="Utama">Utama</option>
+              <option value="Sampingan">Sampingan</option>
+            </select>
+            <select id="incomeLocation" required>
+              <option value="Tunai">Tunai</option>
+              <optgroup label="Bank">
+                <option value="Bank BCA">Bank BCA</option>
+                <option value="Bank BRI">Bank BRI</option>
+                <option value="Bank BNI">Bank BNI</option>
+                <option value="Bank Mandiri">Bank Mandiri</option>
+                <option value="Bank BSI">Bank BSI</option>
+                <option value="Bank CIMB Niaga">Bank CIMB Niaga</option>
+                <option value="Bank Permata">Bank Permata</option>
+                <option value="SeaBank">SeaBank</option>
+                <option value="Bank Jago">Bank Jago</option>
+                <option value="Jenius / BTPN">Jenius / BTPN</option>
+                <option value="Bank Neo Commerce">Bank Neo Commerce</option>
+                <option value="Blu by BCA">Blu by BCA</option>
+                <option value="Bank Lainnya">Bank Lainnya</option>
+              </optgroup>
+            </select>
+            <input type="number" id="incomeAmount" placeholder="Nominal (Rp)" min="0" required />
+            <button type="submit" class="btn btn-primary">Tambah</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:110px">Tanggal</th>
+                  <th>Keterangan</th>
+                  <th style="width:100px">Tipe</th>
+                  <th style="width:140px">Lokasi Simpan</th>
+                  <th class="text-right" style="width:130px">Nominal</th>
+                  <th style="width:44px"></th>
+                </tr>
+              </thead>
+              <tbody id="tbody-income"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4">TOTAL</td>
+                  <td class="text-right" id="total-income">Rp 0</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -1213,6 +1257,11 @@ body { padding-bottom: 90px; }
       const sign = n < 0 ? '-' : '';
       return sign + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
     }
+    function getMonthKeyFromDate(dateStr) {
+      if (!dateStr || !dateStr.includes('-')) return currentMonth;
+      const monthIndex = parseInt(dateStr.split('-')[1], 10) - 1;
+      return (MONTHS[monthIndex] && MONTHS[monthIndex].key) ? MONTHS[monthIndex].key : currentMonth;
+    }
 
    function switchTab(tab) {
       document.querySelectorAll('.bnav-item').forEach(btn => {
@@ -1230,14 +1279,20 @@ body { padding-bottom: 90px; }
     }
 
     function selectMonth(key) {
-   currentMonth = key;
-   renderMonthStrip();
-   renderDashboard();
-   renderTracker();
-   renderTabungan();
-   renderHistory();
+      currentMonth = key;
+      renderMonthStrip();
+      renderDashboard();
+      renderIncomePage();
+      renderTracker();
+      renderTabungan();
+      renderHistory();
       const todayStr = new Date().toISOString().slice(0, 10);
-      if (!document.getElementById('dailyDate').value) document.getElementById('dailyDate').value = todayStr;
+      if (document.getElementById('dailyDate') && !document.getElementById('dailyDate').value) {
+        document.getElementById('dailyDate').value = todayStr;
+      }
+      if (document.getElementById('incomeDate') && !document.getElementById('incomeDate').value) {
+        document.getElementById('incomeDate').value = todayStr;
+      }
       if (document.getElementById('savingDate') && !document.getElementById('savingDate').value) {
         document.getElementById('savingDate').value = todayStr;
       }
@@ -1392,20 +1447,47 @@ body { padding-bottom: 90px; }
       const t = calcMonthTotals(mData);
       const incBody = document.getElementById('tbody-income');
       if (!incBody) return;
-      incBody.innerHTML = mData.income.length ? mData.income.map(r => `
-        <tr>
-          <td><input class="cell-input" value="${esc(r.source)}" onchange="editRow('income','${r.id}','source',this.value)" placeholder="Sumber pendapatan" /></td>
-          <td>
-            <select class="cell-select" onchange="editRow('income','${r.id}','type',this.value)">
-              <option value="Utama" ${r.type === 'Utama' ? 'selected' : ''}>Utama</option>
-              <option value="Sampingan" ${r.type === 'Sampingan' ? 'selected' : ''}>Sampingan</option>
-            </select>
-          </td>
-          <td><input type="number" class="cell-input num" value="${r.amount || 0}" onchange="editRow('income','${r.id}','amount',this.value)" /></td>
-          <td class="text-center"><button class="btn-danger-ghost" onclick="deleteRow('income','${r.id}')" title="Hapus">✕</button></td>
-        </tr>
-      `).join('') : `<tr><td colspan="4" class="text-center" style="color:var(--muted);padding:16px;">Belum ada data pendapatan. Klik <b>+ Tambah</b>.</td></tr>`;
+
+      document.getElementById('trkIncomeTotal').textContent = rp(t.income);
+      document.getElementById('trkIncomeCount').textContent = mData.income.length;
+
+      incBody.innerHTML = mData.income.length ? mData.income.map(r => {
+        const loc = r.location || 'Tunai';
+        const badgeClass = loc === 'Tunai' ? 'badge-low' : 'badge-sampingan';
+        return `
+          <tr>
+            <td>${r.date || '-'}</td>
+            <td><strong>${esc(r.source || '-')}</strong></td>
+            <td><span class="badge badge-utama">${esc(r.type || 'Utama')}</span></td>
+            <td><span class="badge ${badgeClass}">${esc(loc)}</span></td>
+            <td class="text-right" style="font-weight:700;">${rp(r.amount)}</td>
+            <td class="text-center"><button class="btn-danger-ghost" onclick="deleteRow('income','${r.id}')" title="Hapus">✕</button></td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:18px;">Belum ada catatan pemasukan bulan ini.</td></tr>`;
+
       document.getElementById('total-income').textContent = rp(t.income);
+    }
+
+    function submitIncome(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById('incomeDate').value;
+      const targetMonth = getMonthKeyFromDate(dateVal);
+
+      appData[targetMonth].income.unshift({
+        id: uid(),
+        date: dateVal,
+        source: document.getElementById('incomeDesc').value.trim(),
+        type: document.getElementById('incomeType').value,
+        location: document.getElementById('incomeLocation').value,
+        amount: Number(document.getElementById('incomeAmount').value) || 0
+      });
+
+      document.getElementById('incomeDesc').value = '';
+      document.getElementById('incomeAmount').value = '';
+      saveData(`Pemasukan masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
+
+      selectMonth(targetMonth);
     }
 
     function handleScanFile(event) {
@@ -1594,21 +1676,26 @@ body { padding-bottom: 90px; }
     }
 
     function submitDaily(e) {
-   e.preventDefault();
-   appData[currentMonth].dailyTracker.unshift({
-     id: uid(),
-     date: document.getElementById('dailyDate').value,
-     desc: document.getElementById('dailyDesc').value.trim(),
-     location: document.getElementById('dailyLocation').value,
-     qty: 1,
-     price: Number(document.getElementById('dailyPrice').value) || 0
-   });
-   document.getElementById('dailyDesc').value = '';
-   document.getElementById('dailyPrice').value = '';
-   saveData('Pengeluaran harian ditambahkan');
-   renderTracker();
-   renderDashboard();
- }
+      e.preventDefault();
+      const dateVal = document.getElementById('dailyDate').value;
+      const targetMonth = getMonthKeyFromDate(dateVal);
+
+      appData[targetMonth].dailyTracker.unshift({
+        id: uid(),
+        date: dateVal,
+        desc: document.getElementById('dailyDesc').value.trim(),
+        location: document.getElementById('dailyLocation').value,
+        qty: 1,
+        price: Number(document.getElementById('dailyPrice').value) || 0
+      });
+
+      document.getElementById('dailyDesc').value = '';
+      document.getElementById('dailyPrice').value = '';
+      saveData(`Pengeluaran masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
+
+      // Otomatis pindah filter ke bulan sesuai tanggal yang diinput
+      selectMonth(targetMonth);
+    }
 
     function submitSnack(e) {
       e.preventDefault();
@@ -1870,20 +1957,25 @@ body { padding-bottom: 90px; }
 
     function submitSaving(e) {
       e.preventDefault();
-      appData[currentMonth].savings.unshift({
+      const dateVal = document.getElementById('savingDate').value;
+      const targetMonth = getMonthKeyFromDate(dateVal);
+
+      appData[targetMonth].savings.unshift({
         id: uid(),
-        date: document.getElementById('savingDate').value,
+        date: dateVal,
         desc: document.getElementById('savingDesc').value.trim(),
         location: document.getElementById('savingLocation').value,
         plan: 0,
         actual: Number(document.getElementById('savingActual').value) || 0
       });
+
       document.getElementById('savingDesc').value = '';
       document.getElementById('savingActual').value = '';
-      saveData('Tabungan ditambahkan');
-      renderTabungan();
-      renderDashboard();
-    }
+      saveData(`Tabungan masuk ke ${MONTHS.find(m => m.key === targetMonth).label}`);
+
+      // Otomatis pindah filter ke bulan sesuai tanggal yang diinput
+      selectMonth(targetMonth);
+    }}
     let currentHistoryTab = 'pemasukan';
 
     function switchHistoryTab(tab) {
@@ -1962,8 +2054,8 @@ body { padding-bottom: 90px; }
       }
     }
 
-    // Init
-    selectMonth('AUG');
+    // Init - otomatis buka bulan hari ini
+selectMonth(MONTHS[new Date().getMonth()].key);
   </script>
  <nav class="bottom-nav">
     <!-- Dashboard -->
