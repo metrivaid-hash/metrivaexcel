@@ -1332,42 +1332,10 @@ body { padding-bottom: 90px; }
     }
 
     function createSeedData() {
-      const data = {};
-      MONTHS.forEach(m => { data[m.key] = createEmptyMonth(); });
-
-      // Pre-populate Agustus with sample data from the spreadsheet
-      data['AUG'] = {
-        income: [
-          { id: uid(), source: 'Gaji / Utama', type: 'Utama', amount: 0 },
-          { id: uid(), source: 'Sampingan', type: 'Sampingan', amount: 0 }
-        ],
-        savings: [
-          { id: uid(), desc: 'Dana Darurat', priority: 'High', plan: 0, actual: 0 }
-        ],
-        fixed: [
-          { id: uid(), desc: 'Sewa Kos', priority: 'High', plan: 1500000, actual: 1500000 },
-          { id: uid(), desc: 'Uang makan', priority: 'Medium', plan: 1000000, actual: 1000000 },
-          { id: uid(), desc: 'Uang Transportasi', priority: 'Optional', plan: 1000000, actual: 1000000 },
-          { id: uid(), desc: 'Uang jalan', priority: 'Optional', plan: 500000, actual: 500000 }
-        ],
-        subscription: [
-          { id: uid(), desc: 'Canva Pro', priority: 'High', plan: 50000, actual: 25000 }
-        ],
-        variablePlans: {
-          daily: { priority: 'High', plan: 50000 },
-          snack: { priority: 'Low', plan: 50000 }
-        },
-        dailyTracker: [
-          { id: uid(), date: '2025-08-01', desc: 'Ongkos Parkir', qty: 1, price: 50000 },
-          { id: uid(), date: '2025-08-02', desc: 'Beli Gas Elpiji', qty: 1, price: 25000 },
-          { id: uid(), date: '2025-08-03', desc: 'Servis Motor Suzuki', qty: 1, price: 40000 }
-        ],
-        snackTracker: [
-          { id: uid(), date: '2025-08-02', item: 'Beli Kopi', amount: 22000, note: 'Beli Kopi + Sandwich' }
-        ]
-      };
-      return data;
-    }
+   const data = {};
+   MONTHS.forEach(m => { data[m.key] = createEmptyMonth(); });
+   return data;
+ }
 
     function uid() {
       return Math.random().toString(36).slice(2, 10);
@@ -1468,11 +1436,18 @@ body { padding-bottom: 90px; }
     }
 
     function deleteRow(cat, id) {
-      appData[currentMonth][cat] = appData[currentMonth][cat].filter(r => r.id !== id);
+      if (currentMonth === 'ALL') {
+        MONTHS.forEach(m => {
+          appData[m.key][cat] = (appData[m.key][cat] || []).filter(r => r.id !== id);
+        });
+      } else {
+        appData[currentMonth][cat] = appData[currentMonth][cat].filter(r => r.id !== id);
+      }
       saveData('Baris dihapus');
       renderDashboard();
       renderIncomePage();
-      renderTabungan(); // <-- tambahkan baris ini
+      renderTabungan();
+      renderHistory();
     }
 
     function renderMonthStrip() {
@@ -2007,10 +1982,17 @@ async function handleScanFile(event) {
     }
 
     function deleteTracker(list, id) {
-      appData[currentMonth][list] = appData[currentMonth][list].filter(r => r.id !== id);
+      if (currentMonth === 'ALL') {
+        MONTHS.forEach(m => {
+          appData[m.key][list] = (appData[m.key][list] || []).filter(r => r.id !== id);
+        });
+      } else {
+        appData[currentMonth][list] = appData[currentMonth][list].filter(r => r.id !== id);
+      }
       saveData('Catatan dihapus');
       renderTracker();
       renderDashboard();
+      renderHistory();
     }
 
     function resetCurrentMonth() {
@@ -2029,8 +2011,8 @@ async function handleScanFile(event) {
       MONTHS.forEach(m => {
         const d = appData[m.key];
         (d.income || []).forEach(r => rows.push({
-          Bulan: m.key, Kategori: 'Pemasukan', Tanggal: '', Keterangan: r.source || '',
-          Tipe_Prioritas: r.type || 'Utama', Lokasi_Qty: '', Nominal: Number(r.amount) || 0, Catatan: ''
+          Bulan: m.key, Kategori: 'Pemasukan', Tanggal: r.date || '', Keterangan: r.source || '',
+          Tipe_Prioritas: r.type || 'Utama', Lokasi_Qty: r.location || 'Tunai', Nominal: Number(r.amount) || 0, Catatan: ''
         }));
         (d.savings || []).forEach(r => rows.push({
           Bulan: m.key, Kategori: 'Tabungan', Tanggal: r.date || '', Keterangan: r.desc || '',
@@ -2046,7 +2028,7 @@ async function handleScanFile(event) {
         }));
         (d.dailyTracker || []).forEach(r => rows.push({
           Bulan: m.key, Kategori: 'Pengeluaran Harian', Tanggal: r.date || '', Keterangan: r.desc || '',
-          Tipe_Prioritas: '', Lokasi_Qty: String(r.qty || 1), Nominal: Number(r.price) || 0, Catatan: ''
+          Tipe_Prioritas: '', Lokasi_Qty: String(r.qty || 1), Nominal: Number(r.price) || 0, Catatan: r.location || 'Tunai'
         }));
         (d.snackTracker || []).forEach(r => rows.push({
           Bulan: m.key, Kategori: 'Jajan', Tanggal: r.date || '', Keterangan: r.item || '',
@@ -2098,7 +2080,7 @@ async function handleScanFile(event) {
             const kat = String(r.Kategori || '').trim();
             const nom = Number(r.Nominal) || 0;
             if (kat === 'Pemasukan') {
-              fresh[mKey].income.push({ id: uid(), source: r.Keterangan || '', type: r.Tipe_Prioritas || 'Utama', amount: nom });
+              fresh[mKey].income.push({ id: uid(), date: r.Tanggal || '', source: r.Keterangan || '', type: r.Tipe_Prioritas || 'Utama', location: r.Lokasi_Qty || 'Tunai', amount: nom });
             } else if (kat === 'Tabungan') {
               fresh[mKey].savings.push({ id: uid(), date: r.Tanggal || '', desc: r.Keterangan || '', priority: r.Tipe_Prioritas || 'High', location: r.Lokasi_Qty || 'Tunai', plan: 0, actual: nom });
             } else if (kat === 'Fixed Cost') {
@@ -2106,7 +2088,7 @@ async function handleScanFile(event) {
             } else if (kat === 'Langganan') {
               fresh[mKey].subscription.push({ id: uid(), desc: r.Keterangan || '', priority: r.Tipe_Prioritas || 'Medium', plan: Number(r.Catatan) || 0, actual: nom });
             } else if (kat === 'Pengeluaran Harian') {
-              fresh[mKey].dailyTracker.push({ id: uid(), date: r.Tanggal || '', desc: r.Keterangan || '', qty: Number(r.Lokasi_Qty) || 1, price: nom });
+              fresh[mKey].dailyTracker.push({ id: uid(), date: r.Tanggal || '', desc: r.Keterangan || '', location: r.Catatan || 'Tunai', qty: Number(r.Lokasi_Qty) || 1, price: nom });
             } else if (kat === 'Jajan') {
               fresh[mKey].snackTracker.push({ id: uid(), date: r.Tanggal || '', item: r.Keterangan || '', amount: nom, note: r.Catatan || '' });
             }
