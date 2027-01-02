@@ -1341,23 +1341,22 @@ body { padding-bottom: 90px; }
       return Math.random().toString(36).slice(2, 10);
     }
 
-    function loadData() {
-      ...
-   try {
-     const raw = localStorage.getItem(STORAGE_KEY);
-     if (raw) {
-       const parsed = JSON.parse(raw);
-       MONTHS.forEach(m => {
-         if (!parsed[m.key]) parsed[m.key] = createEmptyMonth();
-         parsed[m.key].fixed = [];
-         parsed[m.key].subscription = [];
-         parsed[m.key].snackTracker = [];
-       });
-       return parsed;
-     }
-   } catch (e) {}
-   return createSeedData();
- }
+   function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          MONTHS.forEach(m => {
+            if (!parsed[m.key]) parsed[m.key] = createEmptyMonth();
+            parsed[m.key].fixed = [];
+            parsed[m.key].subscription = [];
+            parsed[m.key].snackTracker = [];
+          });
+          return parsed;
+        }
+      } catch (e) {}
+      return createSeedData();
+    }
 
     let appData = loadData();
 
