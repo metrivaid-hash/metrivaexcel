@@ -1331,13 +1331,18 @@ body { padding-bottom: 90px; }
       };
     }
 
-    function createSeedData() {
-   const data = {};
-   MONTHS.forEach(m => { data[m.key] = createEmptyMonth(); });
-   return data;
- }
+   function createSeedData() {
+      const data = {};
+      MONTHS.forEach(m => { data[m.key] = createEmptyMonth(); });
+      return data;
+    }
+
+    function uid() {
+      return Math.random().toString(36).slice(2, 10);
+    }
 
     function loadData() {
+      ...
    try {
      const raw = localStorage.getItem(STORAGE_KEY);
      if (raw) {
