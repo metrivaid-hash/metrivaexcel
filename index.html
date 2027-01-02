@@ -1477,9 +1477,27 @@ body { padding-bottom: 90px; }
 
     function renderMonthStrip() {
       const strip = document.getElementById('monthStrip');
-      strip.innerHTML = MONTHS.map(m =>
+      const allBtn = `<button class="month-pill ${currentMonth === 'ALL' ? 'active' : ''}" onclick="selectMonth('ALL')">Semua</button>`;
+      const monthBtns = MONTHS.map(m =>
         `<button class="month-pill ${m.key === currentMonth ? 'active' : ''}" onclick="selectMonth('${m.key}')">${m.label}</button>`
       ).join('');
+      strip.innerHTML = allBtn + monthBtns;
+    }
+    function getActiveData() {
+      if (currentMonth !== 'ALL') return appData[currentMonth];
+      const merged = createEmptyMonth();
+      MONTHS.forEach(m => {
+        const d = appData[m.key];
+        merged.income.push(...(d.income || []));
+        merged.savings.push(...(d.savings || []));
+        merged.fixed.push(...(d.fixed || []));
+        merged.subscription.push(...(d.subscription || []));
+        merged.dailyTracker.push(...(d.dailyTracker || []));
+        merged.snackTracker.push(...(d.snackTracker || []));
+        merged.variablePlans.daily.plan += Number(d.variablePlans?.daily?.plan) || 0;
+        merged.variablePlans.snack.plan += Number(d.variablePlans?.snack?.plan) || 0;
+      });
+      return merged;
     }
 
     function calcMonthTotals(mData) {
@@ -1517,8 +1535,10 @@ body { padding-bottom: 90px; }
     }
 
     function renderDashboard() {
-      const mData = appData[currentMonth];
-      const mInfo = MONTHS.find(m => m.key === currentMonth);
+      const mData = getActiveData();
+   const mInfo = currentMonth === 'ALL'
+     ? { label: 'Semua Bulan', short: 'SEMUA' }
+     : MONTHS.find(m => m.key === currentMonth);
       const t = calcMonthTotals(mData);
 
       // KPIs
@@ -1590,7 +1610,7 @@ body { padding-bottom: 90px; }
       document.getElementById('aiTipsBox').classList.toggle('show');
     }
     function renderIncomePage() {
-      const mData = appData[currentMonth];
+      const mData = getActiveData();
       const t = calcMonthTotals(mData);
       const incBody = document.getElementById('tbody-income');
       if (!incBody) return;
@@ -1772,7 +1792,7 @@ async function handleScanFile(event) {
 
     function renderDashboardCharts(t) {
       if (typeof Chart === 'undefined') return;
-      const mData = appData[currentMonth];
+      const mData = getActiveData();
 
       // Hitung Pemasukan Utama vs Sampingan
       const incUtama = mData.income.filter(r => r.type === 'Utama').reduce((s, r) => s + (Number(r.amount) || 0), 0);
@@ -1856,7 +1876,7 @@ async function handleScanFile(event) {
     }
 
     function renderTracker() {
-   const mData = appData[currentMonth];
+   const mData = getActiveData();
    const t = calcMonthTotals(mData);
 
    document.getElementById('trkDailyTotal').textContent = rp(t.dailyActual);
@@ -1994,6 +2014,7 @@ async function handleScanFile(event) {
     }
 
     function resetCurrentMonth() {
+      if (currentMonth === 'ALL') return alert('Pilih salah satu bulan terlebih dahulu untuk mereset.');
   const mInfo = MONTHS.find(m => m.key === currentMonth);
   if (!confirm(`Kosongkan semua data untuk bulan ${mInfo.label}?`)) return;
   appData[currentMonth] = createEmptyMonth();
@@ -2202,7 +2223,7 @@ async function handleScanFile(event) {
       renderRecurring();
     }
     function renderTabungan() {
-      const mData = appData[currentMonth];
+      const mData = getActiveData();
       const t = calcMonthTotals(mData);
       const tbody = document.getElementById('tbody-saving');
       if (!tbody) return;
@@ -2259,7 +2280,7 @@ async function handleScanFile(event) {
     }
 
     function renderHistory() {
-      const mData = appData[currentMonth];
+      const mData = getActiveData();
       const lbl1 = document.getElementById('histKpiLabel1');
       const val1 = document.getElementById('histKpiVal1');
       const lbl2 = document.getElementById('histKpiLabel2');
